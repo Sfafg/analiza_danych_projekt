@@ -4,6 +4,7 @@ import textwrap
 import matplotlib.pyplot as plt
 import numpy as np
 import utils
+import pandas as pd
 
 
 def format_label(value):
@@ -38,7 +39,7 @@ with open(f"{folder}/charakterystyka.txt", "w") as f:
         mean = None
         median = None
         zero_values = None
-        if column_data.dtype != "object" and column != "review_score":
+        if pd.api.types.is_numeric_dtype(column_data) and column != "review_score":
             min = column_data.min()
             max = column_data.max()
             mean = column_data.mean()

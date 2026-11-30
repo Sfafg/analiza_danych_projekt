@@ -140,7 +140,7 @@ def get_data(target_pipeline_stage=None):
                 return 0
 
         data["review_score"] = data.apply(score, axis=1)
-        return data.drop(columns=["positive_ratio"])
+        return data
     
     def expand_columns(data):
         for column in ["tags", "genres", "categories"]:
