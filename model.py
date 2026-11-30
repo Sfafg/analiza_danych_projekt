@@ -29,13 +29,30 @@ def load_data():
     data = utils.get_data()
     X = data.drop(columns=["review_score", "appid", "name", "positive", "negative" ])
     y = data["review_score"]
-    return train_test_split(
+    X_remaining, X_test, y_remaining, y_test = train_test_split(
         X,
         y,
         test_size=0.2,
         random_state=42,
         stratify=y
     )
+
+    X_train, X_val, y_train, y_val = train_test_split(
+        X_remaining,
+        y_remaining,
+        test_size=0.25,
+        random_state=42,
+        stratify=y_remaining
+    )
+
+    return {
+        "X_train": X_train, #60%, treningowe
+        "y_train": y_train,
+        "X_test": X_test, #20%, testowe
+        "y_test": y_test,
+        "X_val": X_val, #20%, walidacyjne
+        "y_val": y_val
+    }
 
 
 def train_and_evaluate_model(model, train_data):
