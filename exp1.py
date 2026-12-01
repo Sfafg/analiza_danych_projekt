@@ -4,7 +4,7 @@ from time import perf_counter
 from sklearn.base import clone
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import accuracy_score
+from sklearn.metrics import accuracy_score, precision_recall_fscore_support
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
@@ -38,7 +38,12 @@ def evaluate(estimator, data, columns):
     classifier.fit(data["X_train"][columns], data["y_train"])
     predictions = classifier.predict(data["X_val"][columns])
     accuracy = accuracy_score(data["y_val"], predictions)
-    return accuracy, perf_counter() - start
+    precision, recall, f1, _ = precision_recall_fscore_support(
+        data["y_val"], predictions, average="macro", zero_division=0
+    )
+    metrics = {"Accuracy": accuracy, "Precision (macro)": precision,
+               "Recall (macro)": recall, "F1 (macro)": f1}
+    return metrics, perf_counter() - start
 
 
 def main():
@@ -71,12 +76,14 @@ def main():
         states = {}
         for name, estimator in models.items():
             columns = list(data["X_train"].columns)
-            accuracy, seconds = evaluate(estimator, data, columns)
-            states[name] = (columns, accuracy)
-            log(f"{name} | Bazowy | Accuracy: {accuracy:.4%} | Czas: {seconds:.3f} s")
+            metrics, seconds = evaluate(estimator, data, columns)
+            states[name] = (columns, metrics)
+            metric_text = " | ".join(f"{key}: {value:.4%}" for key, value in metrics.items())
+            log(f"{name} | Bazowy | {metric_text} | Czas: {seconds:.3f} s")
 
         for name, estimator in models.items():
-            columns, current_accuracy = states[name]
+            columns, current_metrics = states[name]
+            current_accuracy = current_metrics["Accuracy"]
             features = list(groups)
             iteration = 1
 
@@ -84,21 +91,24 @@ def main():
                 iteration_start = perf_counter()
                 best_feature = None
                 best_accuracy = current_accuracy
+                best_metrics = current_metrics
 
                 for feature in features:
                     selected = [value for value in columns if value not in groups[feature]]
-                    accuracy, seconds = evaluate(estimator, data, selected)
+                    metrics, seconds = evaluate(estimator, data, selected)
+                    accuracy = metrics["Accuracy"]
                     improvement_pp = 100 * (accuracy - current_accuracy)
+                    metric_text = " | ".join(f"{key}: {value:.4%}" for key, value in metrics.items())
                     log(
                         f"{name} | Iteracja: {iteration} | Bez: {feature} | "
-                        f"Accuracy: {accuracy:.4%} | Zmiana: {improvement_pp:+.4f} p.p. | "
+                        f"{metric_text} | Zmiana: {improvement_pp:+.4f} p.p. | "
                         f"Czas: {seconds:.3f} s"
                     )
 
-                    # Tolerancja chroni porownanie liczb zmiennoprzecinkowych.
                     if improvement_pp > 0.5 + 1e-10 and accuracy > best_accuracy:
                         best_feature = feature
                         best_accuracy = accuracy
+                        best_metrics = metrics
 
                 iteration_seconds = perf_counter() - iteration_start
                 if best_feature is None:
@@ -109,17 +119,20 @@ def main():
                 features.remove(best_feature)
                 columns = [value for value in columns if value not in groups[best_feature]]
                 current_accuracy = best_accuracy
+                current_metrics = best_metrics
+                metric_text = " | ".join(f"{key}: {value:.4%}" for key, value in current_metrics.items())
                 log(
                     f"{name} | USUNIĘTO: {best_feature} | "
                     f"Poprawa: {improvement_pp:+.4f} p.p. | "
-                    f"Accuracy: {current_accuracy:.4%} | Pozostało kolumn: {len(columns)} | "
+                    f"{metric_text} | Pozostało kolumn: {len(columns)} | "
                     f"Czas iteracji: {iteration_seconds:.3f} s"
                 )
                 iteration += 1
 
-            log(f"{name} | Wynik końcowy: {current_accuracy:.4%} | Kolumn: {len(columns)}\n")
+            metric_text = " | ".join(f"{key}: {value:.4%}" for key, value in current_metrics.items()
+                                     if key != "Accuracy")
+            log(f"{name} | Wynik końcowy: {current_accuracy:.4%} | {metric_text} | Kolumn: {len(columns)}\n")
 
 
 if __name__ == "__main__":
     main()
-    #print(get_best_features(input()))
