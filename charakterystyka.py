@@ -72,7 +72,13 @@ for column in data.columns:
             column_data = column_data.apply(tuple)
             column_data = column_data[column_data != ()]
 
-        counts = column_data.value_counts().head(30)
+        if column == "review_score":
+            counts = column_data.value_counts().reindex(
+                [5, 4, 3, 2, 1, 0],
+                fill_value=0
+            )
+        else:
+            counts = column_data.value_counts().head(30)
         labels = [format_label(label) for label in counts.index]
         total_lines = sum(label.count("\n") + 1 for label in labels)
         height = 6 if total_lines <= 20 else total_lines * 0.3
