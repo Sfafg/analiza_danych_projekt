@@ -132,6 +132,16 @@ def main():
             metric_text = " | ".join(f"{key}: {value:.4%}" for key, value in current_metrics.items()
                                      if key != "Accuracy")
             log(f"{name} | Wynik końcowy: {current_accuracy:.4%} | {metric_text} | Kolumn: {len(columns)}\n")
+            states[name] = (columns, current_metrics)
+
+        for name, estimator in models.items():
+            columns, _ = states[name]
+            metrics, seconds = evaluate(estimator, data, columns)
+            metric_text = " | ".join(f"{key}: {value:.4%}" for key, value in metrics.items())
+            log(
+                f"{name} | Ponowny test po selekcji | {metric_text} | "
+                f"Kolumn: {len(columns)} | Czas: {seconds:.3f} s"
+            )
 
 
 if __name__ == "__main__":
