@@ -6,6 +6,7 @@ import numpy as np
 import utils
 import pandas as pd
 import seaborn as sns
+from scipy.spatial.distance import pdist, squareform
 
 
 def format_label(value):
@@ -21,6 +22,34 @@ def format_label(value):
         text = ", ".join(f"{key}: {count}" for key, count in parsed.items())
 
     return textwrap.fill(text, width=65)
+
+
+def distance_correlation(x, y):
+    """Korelacja całych wektorów; do 2000 wspólnych, kompletnych obserwacji."""
+    rows = np.flatnonzero(np.isfinite(x).all(axis=1) & np.isfinite(y).all(axis=1))
+    if len(rows) < 2:
+        return np.nan
+    if len(rows) > 2000:
+        rows = np.random.default_rng(42).choice(rows, 2000, replace=False)
+
+    def centered_distances(values):
+        distances = squareform(pdist(values, metric="euclidean"))
+        row_means = distances.mean(axis=1, keepdims=True)
+        grand_mean = distances.mean()
+        distances -= row_means
+        distances -= row_means.T
+        distances += grand_mean
+        return distances
+
+    a = centered_distances(x[rows])
+    b = centered_distances(y[rows])
+    covariance = np.einsum("ij,ij->", a, b)
+    normalization = np.sqrt(
+        np.einsum("ij,ij->", a, a) * np.einsum("ij,ij->", b, b)
+    )
+    if normalization == 0:
+        return 0.0
+    return np.sqrt(np.clip(covariance / normalization, 0, 1))
 
 
 folder = utils.prepare_build_dir("charakterystyka")
@@ -132,7 +161,6 @@ for column in data.columns:
     plt.savefig(f"{folder}/boxplot_{column}.png", dpi=300, bbox_inches="tight")
     plt.close()
 
-
 correlation_data = data[
     ["positive", "negative", "recommendations", "achievements", "metacritic_score", "review_score"]
 ].copy()
@@ -156,4 +184,46 @@ plt.xticks(rotation=40, ha="right")
 plt.yticks(rotation=0)
 plt.tight_layout()
 plt.savefig(f"{folder_wykresy}/macierz_korelacji.png", dpi=300, bbox_inches="tight")
+plt.close()
+
+feature_groups = {
+    column: correlation_data[[column]].to_numpy(dtype=float)
+    for column in correlation_data.columns
+}
+for column in ("tags", "genres", "categories"):
+    vectors = data[column].apply(
+        lambda value: ast.literal_eval(value) if isinstance(value, str) else value
+    )
+    feature_groups[column] = np.asarray(vectors.tolist(), dtype=float)
+
+group_correlation = pd.DataFrame(
+    index=list(feature_groups), columns=list(feature_groups), dtype=float
+)
+for i, (name_x, values_x) in enumerate(feature_groups.items()):
+    for j, (name_y, values_y) in enumerate(feature_groups.items()):
+        if j > i:
+            break
+        value = distance_correlation(values_x, values_y)
+        group_correlation.loc[name_x, name_y] = value
+        group_correlation.loc[name_y, name_x] = value
+
+plt.figure(figsize=(12, 10))
+sns.heatmap(
+    group_correlation,
+    annot=True,
+    fmt=".2f",
+    cmap="YlOrRd",
+    vmin=0,
+    vmax=1,
+    square=True,
+    cbar_kws={"label": "Siła zależności (bez kierunku)"},
+)
+plt.title(
+    "Macierz korelacji odległościowej — całe grupy cech\n"
+    "Losowa próba do 2000 gier na parę, seed=42"
+)
+plt.xticks(rotation=40, ha="right")
+plt.yticks(rotation=0)
+plt.tight_layout()
+plt.savefig(f"{folder_wykresy}/macierz_korelacji_grup.png", dpi=300, bbox_inches="tight")
 plt.close()
