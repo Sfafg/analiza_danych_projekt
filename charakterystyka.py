@@ -5,6 +5,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import utils
 import pandas as pd
+import seaborn as sns
 
 
 def format_label(value):
@@ -130,3 +131,29 @@ for column in data.columns:
     plt.ylabel(f"{column}")
     plt.savefig(f"{folder}/boxplot_{column}.png", dpi=300, bbox_inches="tight")
     plt.close()
+
+
+correlation_data = data[
+    ["positive", "negative", "recommendations", "achievements", "metacritic_score", "review_score"]
+].copy()
+
+correlation_data["metacritic_score"] = correlation_data["metacritic_score"].replace(0, np.nan)
+correlation = correlation_data.corr(method="spearman")
+
+plt.figure(figsize=(10, 8))
+sns.heatmap(
+    correlation,
+    annot=True,
+    fmt=".2f",
+    cmap="coolwarm",
+    vmin=-1,
+    vmax=1,
+    center=0,
+    square=True,
+)
+plt.title("Macierz korelacji Spearmana")
+plt.xticks(rotation=40, ha="right")
+plt.yticks(rotation=0)
+plt.tight_layout()
+plt.savefig(f"{folder_wykresy}/macierz_korelacji.png", dpi=300, bbox_inches="tight")
+plt.close()
