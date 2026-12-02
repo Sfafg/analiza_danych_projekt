@@ -1,16 +1,26 @@
+import json
 from pathlib import Path
 from time import perf_counter
+
+import matplotlib.pyplot as plt
+import seaborn as sns
 
 from sklearn.base import clone
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import accuracy_score, precision_recall_fscore_support
+from sklearn.metrics import accuracy_score, confusion_matrix, precision_recall_fscore_support
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.tree import DecisionTreeClassifier
 
 import model
+
+LABELS = [5, 4, 3, 2, 1, 0]
+CLASS_NAMES = [
+    "Overwhelmingly Positive", "Very Positive", "Mostly Positive",
+    "Mixed", "Mostly Negative", "Overwhelmingly Negative",
+]
 
 
 def get_best_features(model_name):
@@ -43,7 +53,41 @@ def evaluate(estimator, data, columns):
     )
     metrics = {"Accuracy": accuracy, "Precision (macro)": precision,
                "Recall (macro)": recall, "F1 (macro)": f1}
-    return metrics, perf_counter() - start
+    matrix = confusion_matrix(data["y_val"], predictions, labels=LABELS).tolist()
+    return metrics, perf_counter() - start, matrix
+
+
+def plot_confusion_matrices():
+    folder = Path(__file__).resolve().parent / "build" / "wyniki"
+    matrices = {"przed": {}, "po": {}}
+    for line in (folder / "wyniki_exp1.txt").read_text(encoding="utf-8").splitlines():
+        name, _, details = line.partition(" | ")
+        for stage in matrices:
+            prefix = f"Macierz {stage}: "
+            if details.startswith(prefix):
+                matrices[stage][name] = json.loads(details.removeprefix(prefix))
+
+    if any(len(values) != 4 for values in matrices.values()):
+        raise ValueError("Brak kompletnych macierzy czterech modeli przed i po selekcji.")
+    vmax = max(value for values in matrices.values() for matrix in values.values()
+               for row in matrix for value in row)
+    for stage, values in matrices.items():
+        fig, axes = plt.subplots(2, 2, figsize=(18, 13))
+        for ax, (name, matrix) in zip(axes.flat, values.items()):
+            sns.heatmap(
+                matrix, annot=True, fmt="d", cmap="Blues", vmin=0, vmax=vmax,
+                xticklabels=CLASS_NAMES, yticklabels=CLASS_NAMES, ax=ax,
+            )
+            ax.set_title(name)
+            ax.set_xlabel("Predicted")
+            ax.set_ylabel("Actual")
+            ax.tick_params(axis="x", labelrotation=90, labelsize=8)
+            ax.tick_params(axis="y", labelrotation=0, labelsize=8)
+        title = "Przed selekcją cech" if stage == "przed" else "Po selekcji cech"
+        fig.suptitle(f"{title} — dane walidacyjne")
+        fig.tight_layout(rect=(0, 0, 1, 0.97))
+        fig.savefig(folder / f"macierze_{stage}.png", dpi=300, bbox_inches="tight")
+        plt.close(fig)
 
 
 def main():
@@ -88,10 +132,11 @@ def main():
         states = {}
         for name, estimator in models.items():
             columns = list(data["X_train"].columns)
-            metrics, seconds = evaluate(estimator, data, columns)
+            metrics, seconds, matrix = evaluate(estimator, data, columns)
             states[name] = (columns, metrics)
             metric_text = " | ".join(f"{key}: {value:.4%}" for key, value in metrics.items())
             log(f"{name} | Bazowy | {metric_text} | Czas: {seconds:.3f} s")
+            log(f"{name} | Macierz przed: {json.dumps(matrix)}")
 
         for name, estimator in models.items():
             columns, current_metrics = states[name]
@@ -107,7 +152,7 @@ def main():
 
                 for feature in features:
                     selected = [value for value in columns if value not in groups[feature]]
-                    metrics, seconds = evaluate(estimator, data, selected)
+                    metrics, seconds, _ = evaluate(estimator, data, selected)
                     accuracy = metrics["Accuracy"]
                     improvement_pp = 100 * (accuracy - current_accuracy)
                     metric_text = " | ".join(f"{key}: {value:.4%}" for key, value in metrics.items())
@@ -148,12 +193,15 @@ def main():
 
         for name, estimator in models.items():
             columns, _ = states[name]
-            metrics, seconds = evaluate(estimator, data, columns)
+            metrics, seconds, matrix = evaluate(estimator, data, columns)
             metric_text = " | ".join(f"{key}: {value:.4%}" for key, value in metrics.items())
             log(
                 f"{name} | Ponowny test po selekcji | {metric_text} | "
                 f"Kolumn: {len(columns)} | Czas: {seconds:.3f} s"
             )
+            log(f"{name} | Macierz po: {json.dumps(matrix)}")
+
+    plot_confusion_matrices()
 
 
 if __name__ == "__main__":
