@@ -48,7 +48,7 @@ models = {
     "k-NN": (
         make_pipeline(StandardScaler(), KNeighborsClassifier()),
         {
-            "kneighborsclassifier__n_neighbors": [1, 2, 4, 8, 16, 32],
+            "kneighborsclassifier__n_neighbors": [1, 2, 4, 8, 16, 32, 64, 128],
             "kneighborsclassifier__weights": ["uniform", "distance"],
             "kneighborsclassifier__p": [1, 2],
         },
@@ -56,13 +56,12 @@ models = {
     "Random Forest": (
         RandomForestClassifier(random_state=42),
         {
-            "n_estimators": [100, 200, 400, 800],
+            "n_estimators": [100, 600],
             "criterion": ["gini", "entropy", "log_loss"],
-            "max_depth": [None, 10, 20, 30],
-            "min_samples_split": [2, 5, 10],
-            "min_samples_leaf": [1, 2, 4],
+            "max_depth": [None, 10],
+            "min_samples_split": [2, 10],
+            "min_samples_leaf": [1, 4],
             "max_features": ["sqrt", "log2", None],
-            "class_weight": [None, "balanced", "balanced_subsample"],
         },
     ),
     "Logistic Regression": (
@@ -71,7 +70,7 @@ models = {
             LogisticRegression(max_iter=2000, random_state=42),
         ),
         {
-            "logisticregression__C": [0.01, 0.1, 1, 10, 100],
+            "logisticregression__C": [0.01, 1, 10, 100],
             "logisticregression__penalty": ["l2"],
             "logisticregression__solver": ["lbfgs"],
         },
