@@ -28,15 +28,23 @@ class_names = [
 def load_data(classifier_type=None):
     data = utils.get_data()
     drop_columns = {
-        "Decision Tree": ["genres"],
+        "Decision Tree": ["genres_"],
         "Random Forest": ["metacritic_score"],
-        "k-NN": ["tags", "genres"],
+        "k-NN": ["tags_", "genres_"],
         "Logistic Regression": [],
     }
     if classifier_type is not None:
         if classifier_type not in drop_columns:
             print("invalid classifier name", classifier_type)
-        data = data.drop(columns=drop_columns[classifier_type])
+        data = data.drop(
+            columns=[
+                col
+                for col in data.columns
+                if any(
+                    col.startswith(prefix) for prefix in drop_columns[classifier_type]
+                )
+            ]
+        )
 
     X = data.drop(columns=["review_score", "appid", "name", "positive", "negative"])
     y = data["review_score"]
