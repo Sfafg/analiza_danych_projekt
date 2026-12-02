@@ -48,17 +48,29 @@ def evaluate(estimator, data, columns):
 
 def main():
     data = model.load_data()
-    models = {
+    models = { #COMMENTED OUT ARE THE OPTIMAL PARAMETERS FOUND THROUGH GRID SEARCH
         "k-NN": make_pipeline(
             StandardScaler(), KNeighborsClassifier(n_neighbors=5)
+            #StandardScaler(),
+            #KNeighborsClassifier(n_neighbors=64, p=2, weights="uniform")
         ),
         "Random Forest": RandomForestClassifier(
             n_estimators=100, random_state=42, n_jobs=-1
+            #n_estimators=600, criterion="gini", max_depth=None,
+            #max_features="sqrt", min_samples_leaf=1, min_samples_split=10,
+            #random_state=42, n_jobs=-1
         ),
         "Logistic Regression": make_pipeline(
             StandardScaler(), LogisticRegression(max_iter=2000, random_state=42)
+            #StandardScaler(),
+            #LogisticRegression(C=0.01, penalty="l2", solver="lbfgs",
+                #max_iter=2000, random_state=42)
         ),
-        "Decision Tree": DecisionTreeClassifier(random_state=42),
+        "Decision Tree": DecisionTreeClassifier(
+            random_state=42
+            #criterion="gini", max_depth=10, min_samples_leaf=2,
+            #min_samples_split=2, splitter="best", random_state=42
+        ),
     }
     groups = {}
     for column in data["X_train"].columns:
